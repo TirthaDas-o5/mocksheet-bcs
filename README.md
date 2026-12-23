@@ -26,8 +26,8 @@ A friction-free, zero-login web application built for a Bangladesh Civil Service
 
 ## 2. Tech Stack & Hosting Architecture
 
-* **Framework:** Next.js 14+ (App Router) with TypeScript
-* **Styling:** Tailwind CSS (Mobile-first, minimalist light theme, Bangla & English font support — `Hind Siliguri` + `Inter`, subtle `#2563EB` blue accent)
+* **Framework:** Next.js 15 (App Router) with TypeScript
+* **Styling:** Tailwind CSS v4 (Mobile-first, minimalist light/dark themes, Bangla & English font support — `Hind Siliguri` + `Inter`, subtle `#2563EB` blue accent)
 * **Database / Ephemeral Storage:** Upstash Redis (via `@upstash/redis` or Vercel KV)
   * *Why Redis?* Zero schema migrations, ultra-fast reads/writes, and native **TTL (Time-To-Live)** support. Every exam key automatically expires after **48 hours** (`ex: 172800`), keeping the database completely clean without manual maintenance.
   * *Local Dev Fallback:* Structure the `db.ts` helper to support an in-memory mock store when `UPSTASH_REDIS_REST_URL` is not set so local testing works immediately.
@@ -71,13 +71,15 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
    * **Exam Title / Topic** (Text input, e.g., *Bangladesh Affairs - Liberation War 1971*, required)
    * **Exam Date** (Date picker, defaults to today)
    * **Difficulty Level** (Radio/Select: `Easy (36s/Q - BCS Standard)`, `Medium (30s/Q)`, `Hard (25s/Q)`)
-   * **Questions JSON Input** (Large monospace textarea where the setter pastes the AI's JSON response)
+   * **Start timing:** Choose **Start immediately** (default) or leave the exam waiting for the examiner to start it from the dashboard.
+   * **Questions JSON Input** (Large monospace textarea where the setter pastes the AI's JSON response; surrounding Markdown code fences, with or without a language label, are stripped automatically)
    * **Live Validator:** Validates JSON syntax, ensures every question has `question`, `options` (`A`, `B`, `C`, `D`), `correct_answer` (`A|B|C|D`), and `explanation`. Displays question count and auto-calculated exam duration before submission.
 3. **Post-Creation Success Screen:**
    * Generates a unique `examId` (e.g., 8-char alphanumeric) and `adminSecret` (16-char token).
    * Displays two copyable URLs:
      1. **Candidate Exam Link:** `https://<domain>/exam/<examId>` (for the group chat)
      2. **Private Examiner Dashboard Link:** `https://<domain>/exam/<examId>/admin?key=<adminSecret>` (with a warning to bookmark/save it)
+   * Includes a **Copy WhatsApp Invite** action with the exam details, scoring, duration, pace, and candidate link. The private dashboard URL is only available from the success screen or an already-open/bookmarked dashboard; MockSheet has no account-based recovery.
 
 ---
 
@@ -92,9 +94,11 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
      * Once started, the countdown timer cannot be paused.
      * The exam will auto-submit immediately when the timer reaches `00:00`.
    * **Candidate Name Input** (Required) + **"Start Exam"** button.
+   * **Waiting exams** show the rules and exam details, then refresh status manually or poll periodically until the examiner starts the exam. **Ended exams** display that submissions are closed.
 2. **Active Exam Interface (Single Scrollable Question Paper):**
    * **Sticky Top Header:** Shows **MockSheet** branding + Exam Title, live countdown timer (turns red and pulses under 60 seconds), and live counter (`Answered: X / Total`).
    * **Single Scrollable Sheet:** Renders all questions vertically on one scrollable page (mimicking a printed BCS OMR question sheet so candidates can easily skip tough questions and scroll back).
+   * **Question Jump Navigator:** A collapsed-by-default responsive grid lets candidates jump to any numbered question and marks answered questions.
    * **OMR-Style Option Selection:** Clicking an option selects it; clicking the same selected option again **deselects** it (crucial in BCS so candidates can leave doubtful questions blank to avoid `-0.50` negative marks).
    * **Bottom Submit Bar:** **"Submit Answer Script"** button with a confirmation modal showing how many questions are answered vs. skipped.
    * **State Persistence:** Save selected answers and `startTime` in `localStorage` so an accidental browser refresh does not wipe progress or reset the timer.
@@ -109,12 +113,15 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
 ### Route 3: `/exam/[examId]/admin?key=[adminSecret]` — Examiner Dashboard
 
 * Validates `key === exam.adminSecret` (returns `403 Unauthorized` if invalid).
-* **Live Summary Metrics:** Total Participants, Average Score, Highest Score, Lowest Score.
+* **Exam Lifecycle Controls:** Shows **Waiting**, **Live**, or **Ended** status. The examiner can start a waiting exam, end a live exam (with confirmation), or reopen an ended exam. Status updates preserve the exam's existing 48-hour TTL.
+* **Live Summary Metrics:** Total Participants, Average Score, Highest Score, Average Accuracy.
 * **Ranked Leaderboard Table:**
   * Sorted primarily by **Score (Descending)**, tie-broken by **Time Taken (Ascending)**.
   * Columns: `Rank`, `Candidate Name`, `Score`, `Correct`, `Wrong`, `Skipped`, `Time Taken`.
-* **Question Accuracy Breakdown:** Shows which questions were missed most frequently across the group.
-* **Primary Action Button:** **"Export Daily Summary (.md)"** — downloads `MockSheet_[YYYY-MM-DD]_[Topic]_Results.md` formatted cleanly to paste into WhatsApp/Messenger/Notion.
+* **Question Accuracy Breakdown:** Shows the most-missed questions, correct answers, and group miss percentages.
+* **Refresh Results:** Fetches new submissions without reloading the dashboard.
+* **Candidate Link:** Copy the shareable candidate exam link from the dashboard.
+* **Primary Action Button:** **"Export Daily Summary (.md)"** — downloads `MockSheet_[YYYY-MM-DD]_[Topic]_Results.md` with exam metadata, summary stats, leaderboard, and weak spots.
 
 ---
 
@@ -164,6 +171,8 @@ Output ONLY valid JSON in the exact structure below (no markdown formatting bloc
     "date": "2026-12-22",
     "examiner": "Tanvir",
     "difficulty": "easy",
+    "status": "live",
+    "startedAt": "2026-12-22T09:50:00.000Z",
     "secondsPerQuestion": 36,
     "totalDurationSeconds": 720,
     "createdAt": 1797952200000,
@@ -244,5 +253,6 @@ Output ONLY valid JSON in the exact structure below (no markdown formatting bloc
    * `GET /api/exams/[examId]` — Returns exam metadata and questions (strips `correct_answer` and `explanation` until submission).
    * `POST /api/exams/[examId]/submit` — Server-side grades candidate answers using BCS rules (`+1` / `-0.5`), stores submission in Redis, and returns full graded review.
    * `GET /api/exams/[examId]/admin` — Verifies `key` query param against `adminSecret` and returns ranked submissions + question-level analytics.
+   * `PATCH /api/exams/[examId]/status?key=<adminSecret>` — Authenticates with the examiner secret and sets the exam to `waiting`, `live`, or `ended`. Waiting/ended exams reject new submissions; exams without a stored status are treated as `live` for backwards compatibility.
 4. **Build Frontend Pages & Markdown Generators:** Implement `/`, `/exam/[examId]`, and `/exam/[examId]/admin`, ensuring full Bangla Unicode support (`Hind Siliguri` Google Font), subtle `#2563EB` accents, and mobile responsiveness.
 5. **Deploy:** Push to GitHub and import into Vercel.
