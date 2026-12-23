@@ -9,6 +9,7 @@ import {
   Gauge,
   Info,
   Play,
+  RefreshCw,
   ShieldCheck,
   User,
 } from "lucide-react";
@@ -20,6 +21,9 @@ interface ExamLobbyProps {
   exam: PublicExamResponse;
   alreadySubmitted: boolean;
   initialName?: string;
+  isRefreshingStatus: boolean;
+  statusRefreshError: string | null;
+  onRefreshStatus: () => void;
   onStart: (candidateName: string) => void;
 }
 
@@ -27,12 +31,16 @@ export function ExamLobby({
   exam,
   alreadySubmitted,
   initialName = "",
+  isRefreshingStatus,
+  statusRefreshError,
+  onRefreshStatus,
   onStart,
 }: ExamLobbyProps) {
   const [candidateName, setCandidateName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
 
   const difficultyMeta = DIFFICULTY_CONFIG[exam.difficulty];
+  const status = exam.status ?? "live";
 
   const difficultyBadgeClass =
     exam.difficulty === "hard"
@@ -76,6 +84,21 @@ export function ExamLobby({
             >
               <Gauge className="h-3.5 w-3.5" />
               {difficultyMeta.shortLabel}: {exam.secondsPerQuestion}s/Q
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                status === "live"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : status === "waiting"
+                    ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-300"
+                    : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              }`}
+            >
+              {status === "live"
+                ? "Live"
+                : status === "waiting"
+                  ? "Waiting"
+                  : "Ended"}
             </span>
             {exam.topic && (
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -187,45 +210,85 @@ export function ExamLobby({
             </ul>
           </div>
 
-          {/* Candidate Name Form */}
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div>
-              <label
-                htmlFor="candidate-name"
-                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+          {status === "waiting" ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800/80 dark:bg-amber-950/30">
+              <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                Waiting for examiner to start the exam...
+              </h2>
+              <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                Your exam details and rules are ready. Refresh to check for the
+                examiner&apos;s start signal.
+              </p>
+              <button
+                type="button"
+                onClick={onRefreshStatus}
+                disabled={isRefreshingStatus}
+                className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-wait disabled:opacity-60 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-950/60"
               >
-                Candidate Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="candidate-name"
-                type="text"
-                required
-                maxLength={100}
-                autoComplete="name"
-                value={candidateName}
-                onChange={(e) => {
-                  setCandidateName(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="Enter your full name (e.g., Rafi)"
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-950"
-              />
-              {error && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  {error}
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    isRefreshingStatus ? "animate-spin" : ""
+                  }`}
+                />
+                Refresh Status
+              </button>
+              {statusRefreshError && (
+                <p className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
+                  {statusRefreshError}
                 </p>
               )}
             </div>
+          ) : status === "ended" ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/60">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Exam Ended — submissions are now closed
+              </h2>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                The examiner has closed this exam. You can no longer begin or
+                submit an answer sheet.
+              </p>
+            </div>
+          ) : (
+            /* Candidate Name Form */
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              <div>
+                <label
+                  htmlFor="candidate-name"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Candidate Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="candidate-name"
+                  type="text"
+                  required
+                  maxLength={100}
+                  autoComplete="name"
+                  value={candidateName}
+                  onChange={(e) => {
+                    setCandidateName(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Enter your full name (e.g., Rafi)"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-950"
+                />
+                {error && (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    {error}
+                  </p>
+                )}
+              </div>
 
-            <button
-              type="submit"
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Start Exam
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                Start Exam
+              </button>
+            </form>
+          )}
         </div>
       </section>
     </div>

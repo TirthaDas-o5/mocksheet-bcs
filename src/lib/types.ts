@@ -2,6 +2,8 @@ export type OptionKey = "A" | "B" | "C" | "D";
 
 export type DifficultyLevel = "easy" | "medium" | "hard";
 
+export type ExamStatus = "waiting" | "live" | "ended";
+
 export type AnswerStatus = "correct" | "wrong" | "skipped";
 
 export interface QuestionOptions {
@@ -33,6 +35,9 @@ export interface Exam {
   date: string; // YYYY-MM-DD
   examiner: string;
   difficulty: DifficultyLevel;
+  status?: ExamStatus;
+  startedAt?: string;
+  endedAt?: string;
   secondsPerQuestion: number;
   totalDurationSeconds: number;
   createdAt: number;
@@ -47,6 +52,9 @@ export interface PublicExamResponse {
   examiner: string;
   difficulty: DifficultyLevel;
   difficultyLabel: string;
+  status?: ExamStatus;
+  startedAt?: string;
+  endedAt?: string;
   secondsPerQuestion: number;
   totalQuestions: number;
   totalDurationSeconds: number;
@@ -63,6 +71,9 @@ export interface CreateExamResponse {
   examiner: string;
   difficulty: DifficultyLevel;
   difficultyLabel: string;
+  status?: ExamStatus;
+  startedAt?: string;
+  endedAt?: string;
   secondsPerQuestion: number;
   totalQuestions: number;
   totalDurationSeconds: number;

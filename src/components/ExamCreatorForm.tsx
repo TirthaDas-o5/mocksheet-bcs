@@ -27,6 +27,7 @@ export function ExamCreatorForm() {
     setDate(getLocalTodayIso());
   }, []);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>("easy");
+  const [startImmediately, setStartImmediately] = useState(true);
   const [questionsJson, setQuestionsJson] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,6 +86,7 @@ export function ExamCreatorForm() {
           topic: topic.trim() || undefined,
           date: date || getLocalTodayIso(),
           difficulty,
+          startImmediately,
           questions: jsonValidation.data,
         }),
       });
@@ -109,6 +111,7 @@ export function ExamCreatorForm() {
     setCreatedExam(null);
     setTitle("");
     setTopic("");
+    setStartImmediately(true);
     setQuestionsJson("");
     setDate(getLocalTodayIso());
     setSubmitError(null);
@@ -265,6 +268,24 @@ export function ExamCreatorForm() {
             })}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-sm dark:border-slate-800 dark:bg-slate-950/50">
+          <input
+            type="checkbox"
+            checked={startImmediately}
+            onChange={(event) => setStartImmediately(event.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2563EB] accent-[#2563EB] focus:ring-blue-500 dark:border-slate-600"
+          />
+          <span>
+            <span className="block font-semibold text-slate-800 dark:text-slate-200">
+              Start immediately
+            </span>
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+              Uncheck to keep the exam waiting until you start it from the
+              examiner dashboard.
+            </span>
+          </span>
+        </label>
 
         {/* Questions JSON Input */}
         <div>

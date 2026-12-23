@@ -68,6 +68,10 @@ export function ExamRoomClient({ examId }: { examId: string }) {
   const [phase, setPhase] = useState<RoomPhase>("loading");
   const [exam, setExam] = useState<PublicExamResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
+  const [statusRefreshError, setStatusRefreshError] = useState<string | null>(
+    null
+  );
 
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
   const [candidateName, setCandidateName] = useState("");
@@ -87,6 +91,33 @@ export function ExamRoomClient({ examId }: { examId: string }) {
     startTimeMs: null as number | null,
     answers: {} as Record<string, OptionKey>,
   });
+
+  const refreshExamStatus = useCallback(async () => {
+    setIsRefreshingStatus(true);
+    setStatusRefreshError(null);
+    try {
+      const response = await fetch(`/api/exams/${examId}`, {
+        cache: "no-store",
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not refresh exam status.");
+      }
+
+      const refreshedExam = payload as PublicExamResponse;
+      setExam(refreshedExam);
+      return refreshedExam;
+    } catch (error) {
+      setStatusRefreshError(
+        error instanceof Error
+          ? error.message
+          : "Network error while refreshing exam status."
+      );
+      return null;
+    } finally {
+      setIsRefreshingStatus(false);
+    }
+  }, [examId]);
 
   useEffect(() => {
     latestStateRef.current = { exam, candidateName, startTimeMs, answers };
@@ -126,6 +157,16 @@ export function ExamRoomClient({ examId }: { examId: string }) {
 
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 409) {
+          const refreshedExam = await refreshExamStatus();
+          if (refreshedExam && refreshedExam.status !== "live") {
+            clearStoredSession(currentExam.examId);
+            setStartTimeMs(null);
+            setPhase("lobby");
+            hasSubmittedRef.current = false;
+            return;
+          }
+        }
         hasSubmittedRef.current = false;
         setSubmitError(
           data.error ?? "Failed to submit answer script. Please try again."
@@ -151,7 +192,7 @@ export function ExamRoomClient({ examId }: { examId: string }) {
     } finally {
       setIsSubmitting(false);
     }
-  }, []);
+  }, [refreshExamStatus]);
 
   // Load exam metadata & restore active session if present
   useEffect(() => {
@@ -193,7 +234,7 @@ export function ExamRoomClient({ examId }: { examId: string }) {
         }
 
         const savedSession = readStoredSession(examId);
-        if (savedSession) {
+        if (savedSession && (loadedExam.status ?? "live") === "live") {
           const elapsed = Math.floor(
             (Date.now() - savedSession.startTimeMs) / 1000
           );
@@ -227,6 +268,24 @@ export function ExamRoomClient({ examId }: { examId: string }) {
     };
   }, [examId]);
 
+  useEffect(() => {
+    if ((phase !== "lobby" && phase !== "active") || !exam) return;
+
+    const interval = window.setInterval(async () => {
+      const refreshedExam = await refreshExamStatus();
+      if (
+        phase === "active" &&
+        refreshedExam &&
+        (refreshedExam.status ?? "live") !== "live"
+      ) {
+        clearStoredSession(examId);
+        setStartTimeMs(null);
+        setPhase("lobby");
+      }
+    }, 10_000);
+    return () => window.clearInterval(interval);
+  }, [phase, exam, examId, refreshExamStatus]);
+
   // Countdown timer tick during active exam
   useEffect(() => {
     if (phase !== "active" || !exam || startTimeMs === null) return;
@@ -248,7 +307,7 @@ export function ExamRoomClient({ examId }: { examId: string }) {
   }, [phase, exam, startTimeMs, submitExam]);
 
   function handleStartExam(name: string) {
-    if (!exam) return;
+    if (!exam || (exam.status ?? "live") !== "live") return;
     const now = Date.now();
     hasSubmittedRef.current = false;
     setCandidateName(name);
@@ -381,6 +440,9 @@ export function ExamRoomClient({ examId }: { examId: string }) {
           <ExamLobby
             exam={exam}
             alreadySubmitted={alreadySubmitted}
+            isRefreshingStatus={isRefreshingStatus}
+            statusRefreshError={statusRefreshError}
+            onRefreshStatus={() => void refreshExamStatus()}
             onStart={handleStartExam}
           />
         )}

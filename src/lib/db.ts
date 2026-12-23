@@ -91,6 +91,60 @@ export async function saveExam(exam: Exam): Promise<void> {
   });
 }
 
+/** Update exam status fields without extending the exam's existing TTL. */
+export async function updateExamStatus(
+  examId: string,
+  status: NonNullable<Exam["status"]>,
+  timestamp: string
+): Promise<Exam | null> {
+  const redis = getRedisClient();
+  if (redis) {
+    const exam = await getExam(examId);
+    if (!exam) return null;
+
+    const ttl = await redis.ttl(examKey(examId));
+    if (ttl === -2) return null;
+
+    const updatedExam: Exam = {
+      ...exam,
+      status,
+      ...(status === "live"
+        ? { startedAt: timestamp, endedAt: undefined }
+        : status === "ended"
+          ? { endedAt: timestamp }
+          : { startedAt: undefined, endedAt: undefined }),
+    };
+
+    if (ttl > 0) {
+      await redis.set(examKey(examId), updatedExam, { ex: ttl });
+    } else if (ttl === 0) {
+      await redis.set(examKey(examId), updatedExam, { ex: 1 });
+    } else {
+      await redis.set(examKey(examId), updatedExam);
+    }
+    return updatedExam;
+  }
+
+  const store = getMockStore();
+  const existing = readValidEntry(store.exams, examId);
+  if (!existing) return null;
+
+  const entry = store.exams.get(examId);
+  if (!entry) return null;
+
+  const updatedExam: Exam = {
+    ...existing,
+    status,
+    ...(status === "live"
+      ? { startedAt: timestamp, endedAt: undefined }
+      : status === "ended"
+        ? { endedAt: timestamp }
+        : { startedAt: undefined, endedAt: undefined }),
+  };
+  store.exams.set(examId, { value: updatedExam, expiresAt: entry.expiresAt });
+  return structuredClone(updatedExam);
+}
+
 /** Retrieve an exam by ID, returning null if missing or expired. */
 export async function getExam(examId: string): Promise<Exam | null> {
   const redis = getRedisClient();
@@ -99,17 +153,20 @@ export async function getExam(examId: string): Promise<Exam | null> {
     if (!data) return null;
     if (typeof data === "string") {
       try {
-        return JSON.parse(data) as Exam;
+        const exam = JSON.parse(data) as Exam;
+        return { ...exam, status: exam.status ?? "live" };
       } catch {
         return null;
       }
     }
-    return data;
+    return { ...data, status: data.status ?? "live" };
   }
 
   const store = getMockStore();
   const exam = readValidEntry(store.exams, examId);
-  return exam ? structuredClone(exam) : null;
+  return exam
+    ? { ...structuredClone(exam), status: exam.status ?? "live" }
+    : null;
 }
 
 /** Append a submission atomically (Redis List RPUSH in production, array in mock store) and sync TTL. */

@@ -24,6 +24,7 @@ export interface ValidatedExamInput {
   topic?: string;
   date: string;
   difficulty: DifficultyLevel;
+  startImmediately: boolean;
   questions: Question[];
 }
 
@@ -179,22 +180,21 @@ export function validateQuestionsList(
 export function parseAndValidateQuestionsJson(
   rawText: string
 ): ValidationResult<Question[]> {
-  const trimmed = rawText.trim();
-  if (!trimmed) {
+  let normalized = rawText.trim();
+  if (!normalized) {
     return { ok: false, error: "Paste the AI-generated JSON questions above." };
   }
 
-  if (trimmed.startsWith("```")) {
-    return {
-      ok: false,
-      error:
-        "Remove the markdown code fences (```json ... ```) around the JSON text.",
-    };
+  const fencedContent = normalized.match(
+    /^```(?:[ \t]*[a-zA-Z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)\r?\n?```$/
+  );
+  if (fencedContent) {
+    normalized = fencedContent[1].trim();
   }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    parsed = JSON.parse(normalized);
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Check brackets, quotes, and commas.";
@@ -265,6 +265,12 @@ export function validateCreateExamInput(
     };
   }
 
+  const startImmediately =
+    body.startImmediately === undefined ? true : body.startImmediately;
+  if (typeof startImmediately !== "boolean") {
+    return { ok: false, error: "Start immediately must be a boolean." };
+  }
+
   const questionsResult = validateQuestionsList(body.questions);
   if (!questionsResult.ok) {
     return questionsResult;
@@ -278,6 +284,7 @@ export function validateCreateExamInput(
       ...(topic ? { topic } : {}),
       date,
       difficulty: rawDifficulty,
+      startImmediately,
       questions: questionsResult.data,
     },
   };

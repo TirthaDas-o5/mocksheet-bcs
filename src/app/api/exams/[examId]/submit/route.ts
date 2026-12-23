@@ -35,6 +35,20 @@ export async function POST(
       );
     }
 
+    const status = exam.status ?? "live";
+    if (status === "waiting") {
+      return NextResponse.json(
+        { error: "This exam has not started yet. Please wait for the examiner." },
+        { status: 409 }
+      );
+    }
+    if (status === "ended") {
+      return NextResponse.json(
+        { error: "Exam ended — submissions are now closed." },
+        { status: 409 }
+      );
+    }
+
     const validQuestionIds = new Set(exam.questions.map((q) => q.id));
     const validation = validateSubmissionInput(
       body,
@@ -71,6 +85,9 @@ export async function POST(
           examiner: exam.examiner,
           difficulty: exam.difficulty,
           difficultyLabel: DIFFICULTY_CONFIG[exam.difficulty].label,
+          status,
+          ...(exam.startedAt ? { startedAt: exam.startedAt } : {}),
+          ...(exam.endedAt ? { endedAt: exam.endedAt } : {}),
           secondsPerQuestion: exam.secondsPerQuestion,
           totalQuestions: exam.questions.length,
           totalDurationSeconds: exam.totalDurationSeconds,

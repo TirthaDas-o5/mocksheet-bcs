@@ -16,6 +16,7 @@ import {
   Plus,
   User,
 } from "lucide-react";
+import { DIFFICULTY_CONFIG } from "@/lib/constants";
 import { formatDuration } from "@/lib/format";
 import type { CreateExamResponse } from "@/lib/types";
 
@@ -29,9 +30,9 @@ export function ExamSuccessCard({
   onCreateAnother,
 }: ExamSuccessCardProps) {
   const [origin, setOrigin] = useState("");
-  const [copiedField, setCopiedField] = useState<"candidate" | "admin" | null>(
-    null
-  );
+  const [copiedField, setCopiedField] = useState<
+    "candidate" | "admin" | "invite" | null
+  >(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -42,7 +43,10 @@ export function ExamSuccessCard({
     : exam.candidatePath;
   const adminUrl = origin ? `${origin}${exam.adminPath}` : exam.adminPath;
 
-  async function copyText(text: string, field: "candidate" | "admin") {
+  async function copyText(
+    text: string,
+    field: "candidate" | "admin" | "invite"
+  ) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -58,6 +62,17 @@ export function ExamSuccessCard({
     setCopiedField(field);
     setTimeout(() => setCopiedField(null), 2000);
   }
+
+  const whatsappInvite = [
+    `*${exam.title}*${exam.topic ? ` — ${exam.topic}` : ""}`,
+    "",
+    `📝 *Questions:* ${exam.totalQuestions}`,
+    `⏱️ *Duration:* ${formatDuration(exam.totalDurationSeconds)}`,
+    `🎯 *Difficulty pace:* ${DIFFICULTY_CONFIG[exam.difficulty].shortLabel} (${exam.secondsPerQuestion}s/Q)`,
+    "📊 *Scoring:* +1.00 / -0.50 / 0.00",
+    "",
+    `🔗 *Candidate Exam Link:*\n${candidateUrl}`,
+  ].join("\n");
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white shadow-xs transition-colors dark:border-slate-800 dark:bg-slate-900">
@@ -132,11 +147,11 @@ export function ExamSuccessCard({
               className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs text-slate-800 outline-none focus:border-[#2563EB] dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-100 dark:focus:border-blue-500"
               aria-label="Candidate Exam Link"
             />
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2 sm:flex-nowrap">
               <button
                 type="button"
                 onClick={() => copyText(candidateUrl, "candidate")}
-                className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors sm:flex-initial ${
+                className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors sm:flex-initial sm:px-3.5 ${
                   copiedField === "candidate"
                     ? "bg-emerald-600 text-white hover:bg-emerald-700"
                     : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -155,9 +170,31 @@ export function ExamSuccessCard({
                 )}
               </button>
 
+              <button
+                type="button"
+                onClick={() => copyText(whatsappInvite, "invite")}
+                className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors sm:flex-initial sm:px-3.5 ${
+                  copiedField === "invite"
+                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                }`}
+              >
+                {copiedField === "invite" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy WhatsApp Invite
+                  </>
+                )}
+              </button>
+
               <Link
                 href={exam.candidatePath}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1d4ed8] sm:flex-initial"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1d4ed8] sm:flex-initial sm:px-4"
               >
                 Open Exam
                 <ExternalLink className="h-3.5 w-3.5" />

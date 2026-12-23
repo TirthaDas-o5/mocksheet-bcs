@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
-  const { examiner, title, topic, date, difficulty, questions } =
+  const { examiner, title, topic, date, difficulty, startImmediately, questions } =
     validation.data;
   const difficultyMeta = DIFFICULTY_CONFIG[difficulty];
 
@@ -38,6 +38,10 @@ export async function POST(request: NextRequest) {
     const totalDurationSeconds =
       questions.length * difficultyMeta.secondsPerQuestion;
     const createdAt = Date.now();
+    const status = startImmediately ? "live" : "waiting";
+    const startedAt = startImmediately
+      ? new Date(createdAt).toISOString()
+      : undefined;
 
     const exam: Exam = {
       examId,
@@ -47,6 +51,8 @@ export async function POST(request: NextRequest) {
       date,
       examiner,
       difficulty,
+      status,
+      ...(startedAt ? { startedAt } : {}),
       secondsPerQuestion: difficultyMeta.secondsPerQuestion,
       totalDurationSeconds,
       createdAt,
@@ -64,6 +70,8 @@ export async function POST(request: NextRequest) {
       examiner,
       difficulty,
       difficultyLabel: difficultyMeta.label,
+      status,
+      ...(startedAt ? { startedAt } : {}),
       secondsPerQuestion: difficultyMeta.secondsPerQuestion,
       totalQuestions: questions.length,
       totalDurationSeconds,
