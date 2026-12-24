@@ -1,6 +1,6 @@
 # MockSheet — Daily BCS Mock Exam Platform
 
-> A lightweight, login-free web app that converts exact book/PDF pages into timed, BCS-standard MCQ exams with automatic negative marking, single-page scrollable OMR layouts, and instant Markdown (`.md`) score/explanation exports.
+> A lightweight, login-free web app that converts exact book/PDF pages into timed, BCS-standard MCQ exams with automatic negative marking, single-page scrollable OMR layouts, candidate Markdown (`.md`) reviews, and printable examiner PDF summaries.
 
 ## Project Identity & Branding
 
@@ -9,7 +9,7 @@
 * **Suggested Repo Name:** `mocksheet-bcs`
 * **Exported File Naming Convention:**
   * Candidate Review: `MockSheet_[Topic]_Review.md`
-  * Examiner Daily Summary: `MockSheet_[YYYY-MM-DD]_[Topic]_Results.md`
+  * Examiner Daily Summary PDF: `MockSheet_[YYYY-MM-DD]_[Topic]_Results.pdf` (browser print dialog)
 * **UI Aesthetic:** Minimalist SaaS light theme, subtle blue accents (`#2563EB`), clean typography (`Hind Siliguri` for Bangla + `Inter` for English), distraction-free exam mode.
 
 ---
@@ -20,7 +20,7 @@
 
 ## 1. Project Overview & Problem Statement
 
-A friction-free, zero-login web application built for a Bangladesh Civil Service (BCS) Preliminary study group. Every day, a designated "Question Setter" reads assigned book pages/PDFs, uses an external LLM (ChatGPT/Gemini) to generate structured JSON MCQs strictly from those pages, and pastes the JSON into **MockSheet**. The app generates a shareable exam link for candidates and a secret admin link for the setter, simulating official BPSC exam conditions with dynamic difficulty-based timing, negative marking, real-time leaderboard tracking, and downloadable `.md` (Markdown) reports.
+A friction-free, zero-login web application built for a Bangladesh Civil Service (BCS) Preliminary study group. Every day, a designated "Question Setter" reads assigned book pages/PDFs, uses an external LLM (ChatGPT/Gemini) to generate structured JSON MCQs strictly from those pages, and pastes the JSON into **MockSheet**. The app generates a shareable exam link for candidates and a secret admin link for the setter, simulating official BPSC exam conditions with dynamic difficulty-based timing, negative marking, real-time leaderboard tracking, downloadable candidate `.md` reviews, and printable examiner PDF summaries.
 
 ---
 
@@ -32,7 +32,7 @@ A friction-free, zero-login web application built for a Bangladesh Civil Service
   * *Why Redis?* Zero schema migrations, ultra-fast reads/writes, and native **TTL (Time-To-Live)** support. Every exam key automatically expires after **48 hours** (`ex: 172800`), keeping the database completely clean without manual maintenance.
   * *Local Dev Fallback:* Structure the `db.ts` helper to support an in-memory mock store when `UPSTASH_REDIS_REST_URL` is not set so local testing works immediately.
 * **Hosting:** GitHub repository connected to **Vercel** (Free Hobby Tier).
-* **File Exports:** 100% client-side Markdown (`.md`) file generation using native browser `Blob` and `URL.createObjectURL`.
+* **File Exports:** Candidate Markdown (`.md`) files are generated client-side with native browser `Blob` and `URL.createObjectURL`; examiner summaries use the native browser print dialog to save as PDF.
 
 ---
 
@@ -122,7 +122,7 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
 * **Question Accuracy Breakdown:** Shows the most-missed questions, correct answers, and group miss percentages.
 * **Refresh Results:** Fetches new submissions without reloading the dashboard.
 * **Candidate Link:** Copy the shareable candidate exam link from the dashboard.
-* **Primary Action Button:** **"Export Daily Summary (.md)"** — downloads `MockSheet_[YYYY-MM-DD]_[Topic]_Results.md` with exam metadata, summary stats, leaderboard, and weak spots.
+* **Primary Action Button:** **"Export Daily Summary (PDF)"** — opens the browser print dialog with an A4-ready report containing exam metadata, summary stats, leaderboard, and weak spots. Choose "Save as PDF" to save as `MockSheet_[YYYY-MM-DD]_[Topic]_Results.pdf`.
 
 ---
 
@@ -199,9 +199,9 @@ Output ONLY valid JSON in the exact structure below (no markdown formatting bloc
 
 ---
 
-## 6. Markdown (`.md`) Export Templates
+## 6. Export Formats
 
-### Template 1: Candidate Explanation Sheet (`MockSheet_[Topic]_Review.md`)
+### Candidate Explanation Sheet (`MockSheet_[Topic]_Review.md`)
 
 ```markdown
 # MockSheet Practice Review: {{examTitle}}
@@ -225,23 +225,9 @@ Output ONLY valid JSON in the exact structure below (no markdown formatting bloc
 - **Explanation:** {{explanation}}
 ```
 
-### Template 2: Examiner Daily Summary (`MockSheet_[YYYY-MM-DD]_[Topic]_Results.md`)
+### Examiner Daily Summary PDF
 
-```markdown
-# MockSheet Daily BCS Summary: {{examTitle}}
-- **Date:** {{date}}
-- **Examiner:** {{examiner}}
-- **Difficulty:** {{difficultyLabel}} ({{secondsPerQuestion}}s per question)
-- **Total Questions:** {{totalQuestions}} | **Total Participants:** {{participantCount}}
-
-## Final Leaderboard
-| Rank | Candidate Name | Score | Correct | Wrong | Skipped | Time Taken |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1 | {{name}} | **{{score}}** | {{correct}} | {{wrong}} | {{skipped}} | {{formattedTime}} |
-
-## Group Weak Spots (Most Missed Questions)
-- **Q{{qNum}}:** {{questionText}} *(Wrong: {{wrongCount}}, Skipped: {{skippedCount}})*
-```
+The Examiner Dashboard's **Export Daily Summary (PDF)** action opens a print-only A4 report with the exam metadata, candidate summary metrics, ranked leaderboard, and group weak spots. The browser's print dialog can save the report as a PDF; the suggested filename is `MockSheet_[YYYY-MM-DD]_[Topic]_Results.pdf`.
 
 ---
 
@@ -255,5 +241,5 @@ Output ONLY valid JSON in the exact structure below (no markdown formatting bloc
    * `POST /api/exams/[examId]/submit` — Server-side grades candidate answers using BCS rules (`+1` / `-0.5`), stores submission in Redis, and returns full graded review.
    * `GET /api/exams/[examId]/admin` — Verifies `key` query param against `adminSecret` and returns ranked submissions + question-level analytics.
    * `PATCH /api/exams/[examId]/status?key=<adminSecret>` — Authenticates with the examiner secret and sets the exam to `waiting`, `live`, or `ended`. Waiting/ended exams reject new submissions; exams without a stored status are treated as `live` for backwards compatibility.
-4. **Build Frontend Pages & Markdown Generators:** Implement `/`, `/exam/[examId]`, and `/exam/[examId]/admin`, ensuring full Bangla Unicode support (`Hind Siliguri` Google Font), subtle `#2563EB` accents, and mobile responsiveness.
+4. **Build Frontend Pages & Exports:** Implement `/`, `/exam/[examId]`, and `/exam/[examId]/admin`, ensuring full Bangla Unicode support (`Hind Siliguri` Google Font), subtle `#2563EB` accents, and mobile responsiveness.
 5. **Deploy:** Push to GitHub and import into Vercel.

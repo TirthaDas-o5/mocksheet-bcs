@@ -7,10 +7,10 @@ import {
   Calendar,
   Check,
   Copy,
-  Download,
   FileText,
   Loader2,
   Play,
+  Printer,
   RefreshCw,
   RotateCcw,
   Square,
@@ -20,13 +20,9 @@ import {
   Users,
 } from "lucide-react";
 import { Navbar } from "./Navbar";
-import { formatDuration, formatScore } from "@/lib/format";
-import {
-  downloadMarkdownFile,
-  generateExaminerSummaryMarkdown,
-  getExaminerSummaryFilename,
-} from "@/lib/markdown";
+import { formatDuration, formatScore, sanitizeFilenamePart } from "@/lib/format";
 import type { AdminDashboardResponse, ExamStatus } from "@/lib/types";
+import { PrintableSummary } from "./PrintableSummary";
 
 type DashboardPhase =
   | "loading"
@@ -144,12 +140,16 @@ export function AdminDashboardClient({ examId }: AdminDashboardClientProps) {
     window.setTimeout(() => setCopied(false), 2000);
   }
 
-  function exportSummary() {
+  function printSummary() {
     if (!data) return;
-    downloadMarkdownFile(
-      getExaminerSummaryFilename(data),
-      generateExaminerSummaryMarkdown(data)
-    );
+    const originalTitle = document.title;
+    const topic = data.exam.topic?.trim() || data.exam.title;
+    document.title = `MockSheet_${data.exam.date}_${sanitizeFilenamePart(topic)}_Results`;
+    try {
+      window.print();
+    } finally {
+      document.title = originalTitle;
+    }
   }
 
   async function changeExamStatus(status: ExamStatus): Promise<boolean> {
@@ -206,7 +206,7 @@ export function AdminDashboardClient({ examId }: AdminDashboardClientProps) {
 
   if (phase === "loading") {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <div className="print-root min-h-screen bg-slate-50 dark:bg-slate-950">
         <Navbar badge="Secret Examiner Dashboard" />
         <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -270,9 +270,11 @@ export function AdminDashboardClient({ examId }: AdminDashboardClientProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <Navbar badge="Secret Examiner Dashboard" />
+      <div className="print-hidden">
+        <Navbar badge="Secret Examiner Dashboard" />
+      </div>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="print-hidden mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <section className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -385,11 +387,11 @@ export function AdminDashboardClient({ examId }: AdminDashboardClientProps) {
               </button>
               <button
                 type="button"
-                onClick={exportSummary}
+                onClick={printSummary}
                 className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8]"
               >
-                <Download className="h-4 w-4" />
-                Export Daily Summary (.md)
+                <Printer className="h-4 w-4" />
+                Export Daily Summary (PDF)
               </button>
             </div>
           </div>
@@ -629,6 +631,7 @@ export function AdminDashboardClient({ examId }: AdminDashboardClientProps) {
           </div>
         )}
       </main>
+      <PrintableSummary data={data} />
     </div>
   );
 }
