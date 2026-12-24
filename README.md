@@ -79,7 +79,8 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
    * Displays two copyable URLs:
      1. **Candidate Exam Link:** `https://<domain>/exam/<examId>` (for the group chat)
      2. **Private Examiner Dashboard Link:** `https://<domain>/exam/<examId>/admin?key=<adminSecret>` (with a warning to bookmark/save it)
-   * Includes a **Copy WhatsApp Invite** action with the exam details, scoring, duration, pace, and candidate link. The private dashboard URL is only available from the success screen or an already-open/bookmarked dashboard; MockSheet has no account-based recovery.
+   * Includes a **Copy WhatsApp Invite** action with the exam details, scoring, duration, pace, and candidate link, plus a **Download Admin Key (.txt)** offline backup.
+   * The home page's **My Hosted Exams** vault saves private dashboard links in this browser's local storage, newest first, and removes entries after 48 hours. It can reopen the dashboard or copy the candidate link; clearing browser storage or switching devices removes access to the local vault, so download or securely save the admin key for backup. MockSheet has no account-based recovery.
 
 ---
 

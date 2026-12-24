@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { DIFFICULTY_CONFIG, SAMPLE_QUESTIONS_JSON } from "@/lib/constants";
 import { formatDuration, getLocalTodayIso } from "@/lib/format";
+import { saveHostedExam } from "@/lib/hostedExams";
 import type { CreateExamResponse, DifficultyLevel } from "@/lib/types";
 import { parseAndValidateQuestionsJson } from "@/lib/validation";
 import { ExamSuccessCard } from "./ExamSuccessCard";
@@ -35,6 +36,7 @@ export function ExamCreatorForm() {
   const [createdExam, setCreatedExam] = useState<CreateExamResponse | null>(
     null
   );
+  const [hostedExamSaved, setHostedExamSaved] = useState(true);
 
   // Live client-side validation for JSON textarea
   const jsonValidation = useMemo(() => {
@@ -97,7 +99,21 @@ export function ExamCreatorForm() {
         return;
       }
 
-      setCreatedExam(data as CreateExamResponse);
+      const created = data as CreateExamResponse;
+      const origin = window.location.origin;
+      const saved = saveHostedExam({
+        examId: created.examId,
+        title: created.title,
+        date: created.date,
+        examiner: created.examiner,
+        difficulty: created.difficulty,
+        totalQuestions: created.totalQuestions,
+        adminUrl: `${origin}${created.adminPath}`,
+        candidateUrl: `${origin}${created.candidatePath}`,
+        createdAt: created.createdAt,
+      });
+      setHostedExamSaved(saved);
+      setCreatedExam(created);
     } catch {
       setSubmitError(
         "Network error while creating the exam. Please check your connection and try again."
@@ -119,7 +135,11 @@ export function ExamCreatorForm() {
 
   if (createdExam) {
     return (
-      <ExamSuccessCard exam={createdExam} onCreateAnother={handleReset} />
+      <ExamSuccessCard
+        exam={createdExam}
+        hostedExamSaved={hostedExamSaved}
+        onCreateAnother={handleReset}
+      />
     );
   }
 

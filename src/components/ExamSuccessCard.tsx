@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   Database,
+  Download,
   ExternalLink,
   FileText,
   Lock,
@@ -17,16 +18,18 @@ import {
   User,
 } from "lucide-react";
 import { DIFFICULTY_CONFIG } from "@/lib/constants";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, sanitizeFilenamePart } from "@/lib/format";
 import type { CreateExamResponse } from "@/lib/types";
 
 interface ExamSuccessCardProps {
   exam: CreateExamResponse;
+  hostedExamSaved: boolean;
   onCreateAnother: () => void;
 }
 
 export function ExamSuccessCard({
   exam,
+  hostedExamSaved,
   onCreateAnother,
 }: ExamSuccessCardProps) {
   const [origin, setOrigin] = useState("");
@@ -73,6 +76,26 @@ export function ExamSuccessCard({
     "",
     `🔗 *Candidate Exam Link:*\n${candidateUrl}`,
   ].join("\n");
+
+  function downloadAdminKey() {
+    const content = [
+      `Exam: ${exam.title}`,
+      `Candidate Link: ${candidateUrl}`,
+      `Secret Admin Dashboard: ${adminUrl}`,
+      "",
+      "Keep the admin dashboard URL private. Anyone with it can view exam results and control exam status.",
+      "",
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `MockSheet_${sanitizeFilenamePart(exam.title)}_Admin_Key.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white shadow-xs transition-colors dark:border-slate-800 dark:bg-slate-900">
@@ -124,6 +147,16 @@ export function ExamSuccessCard({
           </span>
         </div>
       </div>
+
+      {!hostedExamSaved && (
+        <p
+          role="status"
+          className="border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          This browser could not save the exam in My Hosted Exams. Download the
+          admin key or save the private dashboard link somewhere safe.
+        </p>
+      )}
 
       {/* Links */}
       <div className="space-y-4 p-5 sm:p-6">
@@ -256,6 +289,14 @@ export function ExamSuccessCard({
               </Link>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={downloadAdminKey}
+            className="mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download Admin Key (.txt)
+          </button>
 
           <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />

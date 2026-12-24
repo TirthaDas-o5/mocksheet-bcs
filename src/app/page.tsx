@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { MasterPromptCard } from "@/components/MasterPromptCard";
 import { ExamCreatorForm } from "@/components/ExamCreatorForm";
+import { HostedExamsVault } from "@/components/HostedExamsVault";
 
 export default function HomePage() {
   return (
@@ -22,6 +23,7 @@ export default function HomePage() {
 
         {/* Stacked Setter Workflow */}
         <div className="space-y-5">
+          <HostedExamsVault />
           <MasterPromptCard />
           <ExamCreatorForm />
         </div>
