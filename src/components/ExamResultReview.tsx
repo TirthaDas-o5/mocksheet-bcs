@@ -1,26 +1,33 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { toPng } from "html-to-image";
 import {
   BookOpen,
   CheckCircle2,
   Clock,
   Download,
   Home,
+  Image as ImageIcon,
+  Loader2,
   MinusCircle,
   RotateCcw,
+  Share2,
   Target,
   Trophy,
+  X,
   XCircle,
 } from "lucide-react";
 import { OPTION_KEYS } from "@/lib/constants";
-import { formatDuration, formatScore } from "@/lib/format";
+import { formatDuration, formatScore, sanitizeFilenamePart } from "@/lib/format";
 import {
   downloadMarkdownFile,
   generateCandidateReviewMarkdown,
   getCandidateReviewFilename,
 } from "@/lib/markdown";
 import type { SubmitExamResponse } from "@/lib/types";
+import { ResultCard } from "./ResultCard";
 
 interface ExamResultReviewProps {
   result: SubmitExamResponse;
@@ -32,11 +39,64 @@ export function ExamResultReview({
   onTakeAsAnother,
 }: ExamResultReviewProps) {
   const { exam, submission, review } = result;
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [isDownloadingCard, setIsDownloadingCard] = useState(false);
+  const [cardDownloadError, setCardDownloadError] = useState<string | null>(
+    null
+  );
+  const previewFrameRef = useRef<HTMLDivElement>(null);
+  const resultCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!shareModalOpen || !previewFrameRef.current) return;
+
+    const frame = previewFrameRef.current;
+    const updateScale = () => {
+      setPreviewScale(Math.min(1, frame.clientWidth / 540));
+    };
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [shareModalOpen]);
 
   function handleDownloadMarkdown() {
     const filename = getCandidateReviewFilename(result);
     const content = generateCandidateReviewMarkdown(result);
     downloadMarkdownFile(filename, content);
+  }
+
+  async function handleDownloadResultCard() {
+    const card = resultCardRef.current;
+    if (!card) {
+      setCardDownloadError("The result card preview is not ready yet.");
+      return;
+    }
+
+    setIsDownloadingCard(true);
+    setCardDownloadError(null);
+    try {
+      await document.fonts.ready;
+      const imageUrl = await toPng(card, {
+        cacheBust: true,
+        pixelRatio: 2,
+        style: { transform: "none" },
+      });
+      const link = document.createElement("a");
+      const topic = exam.topic?.trim() || exam.title;
+      link.download = `MockSheet_${exam.date}_${sanitizeFilenamePart(topic)}_Result.png`;
+      link.href = imageUrl;
+      link.click();
+    } catch (error) {
+      setCardDownloadError(
+        error instanceof Error
+          ? `Could not create the result card image: ${error.message}`
+          : "Could not create the result card image. Please try again."
+      );
+    } finally {
+      setIsDownloadingCard(false);
+    }
   }
 
   return (
@@ -140,6 +200,17 @@ export function ExamResultReview({
             <Download className="h-4 w-4" />
             Download Explanations (.md)
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCardDownloadError(null);
+              setShareModalOpen(true);
+            }}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <Share2 className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
+            Share Result Card
+          </button>
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
@@ -161,6 +232,75 @@ export function ExamResultReview({
           </div>
         </div>
       </section>
+
+      {shareModalOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="share-result-card-title"
+        >
+          <div className="max-h-[96vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2
+                  id="share-result-card-title"
+                  className="text-base font-bold text-white"
+                >
+                  Share Result Card
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Download a square PNG to share your score.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(false)}
+                aria-label="Close result card preview"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div
+              ref={previewFrameRef}
+              className="relative mx-auto aspect-square w-full max-w-[540px] overflow-hidden rounded-3xl"
+            >
+              <ResultCard
+                result={result}
+                cardRef={resultCardRef}
+                scale={previewScale}
+              />
+            </div>
+
+            {cardDownloadError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-red-800/70 bg-red-950/50 px-3 py-2 text-xs text-red-200"
+              >
+                {cardDownloadError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleDownloadResultCard()}
+              disabled={isDownloadingCard}
+              className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8] disabled:cursor-wait disabled:opacity-70"
+            >
+              {isDownloadingCard ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ImageIcon className="h-4 w-4" />
+              )}
+              {isDownloadingCard
+                ? "Preparing PNG..."
+                : "Download Result Card (PNG)"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Full Question-by-Question Review */}
       <section className="space-y-4">

@@ -32,7 +32,7 @@ A friction-free, zero-login web application built for a Bangladesh Civil Service
   * *Why Redis?* Zero schema migrations, ultra-fast reads/writes, and native **TTL (Time-To-Live)** support. Every exam key automatically expires after **48 hours** (`ex: 172800`), keeping the database completely clean without manual maintenance.
   * *Local Dev Fallback:* Structure the `db.ts` helper to support an in-memory mock store when `UPSTASH_REDIS_REST_URL` is not set so local testing works immediately.
 * **Hosting:** GitHub repository connected to **Vercel** (Free Hobby Tier).
-* **File Exports:** Candidate Markdown (`.md`) files are generated client-side with native browser `Blob` and `URL.createObjectURL`; examiner summaries use the native browser print dialog to save as PDF.
+* **File Exports:** Candidate Markdown (`.md`) and square result-card PNGs are generated client-side; examiner summaries use the native browser print dialog to save as PDF.
 
 ---
 
@@ -106,6 +106,7 @@ Official BCS Preliminary standard is 200 questions in 120 minutes (`36 seconds` 
 3. **Post-Exam Result & Review Screen (Candidate View):**
    * Displays personal scorecard: **Final Score**, **Correct**, **Wrong**, **Skipped**, **Accuracy %**, and **Time Taken**.
    * **Download Button:** **"Download Explanations (.md)"** — downloads `MockSheet_[Topic]_Review.md` containing their personal scorecard plus every question, their chosen option, the right answer, and the book explanation.
+   * **Share Result Card:** Opens a dark glassmorphism scorecard preview with a rule-based earned badge and downloads a shareable `1080×1080` PNG.
    * Full on-screen answer key review below the scorecard (color-coded green for correct, red for wrong, gray for skipped).
    * *Note:* Does **not** expose other candidates' scores (only the Question Setter sees the group rank).
 
